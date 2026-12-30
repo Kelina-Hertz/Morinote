@@ -34,7 +34,11 @@ label C1c1:
     show wenzhu_smile as wenzhu with chara_trans
     girl "是的，但我找不到活动室在哪。"
     "这……是想要我带路的意思吧？"
-    ly "这……是想要我带路的意思吧？"
+    menu:
+        "那我带你过去吧":
+            ly "那我带你过去吧。"
+        "那我们一起过去吧":
+            ly "那我们一起过去吧，我来带路。"
     "她的脸上自然地露出舒心的微笑。"
     show wenzhu_smile2 as wenzhu with chara_trans
     girl "谢谢你，同学。请问怎么称呼你？"
@@ -407,6 +411,24 @@ label C1c3:
     "只能跟上了，这熙熙攘攘向前的队伍。"
     "趁着还有机会……"
     "……"
+    menu:
+        "1":
+            jump C1c4
+        "2":
+            jump C1c5
+
+label C1c4:
+    "我掏出手机，把摄像头对准黑板上的招新二维码……"
+    ""
+    ""
+    "嘿！"
+    "呜哇！"
+    "抓到正在扫码进群的新人啦——！"
+    "你果然还是进来当苦力啊不是当部员啦！"
+
+label C1c5:
+    "或许"
+
     show duou_confident as duou with chara_trans:
         xpos 700
     show xiquan_confident as xiquan at leftin_dissolve:
@@ -464,6 +486,7 @@ label C1c3:
     xq "快，加群！"
     "随后，她把一张明晃晃的群二维码伸到我眼前。"
     "我掏出手机，扫描了那张组织部群的二维码。"
+    $ contact_add_friend("qun_zuzhibu")
     #voice "audio/xiquan/xq42.wav"
     show xiquan_smile2 as xiquan with chara_trans:
         xpos 1300
@@ -505,13 +528,13 @@ label C1c3:
     "但我知道，在动漫社的自己，正发生着变化……"
     "……"
     "嗯？有新消息……"
-    call phonelabel_02
+    call phonelabel_02 from _call_phonelabel_02
     $ unlock_achievement("first_launch2")
     "看来组织部的事务的确很多……"
     "不管怎样，既然已经决定了，干脆顺其自然好了。"
     "或许能在这里摆脱过去的阴影也说不定。"
     "嗯？手机怎么一直响……"
-    call phonemsg_xiquan01
+    call phonemsg_xiquan01 from _call_phonemsg_xiquan01
     $ unlock_achievement("xiquan_msg01")
     "……"
     "汐泉似乎相当关心渡鸥呢……"
@@ -519,7 +542,7 @@ label C1c3:
     "也难怪汐泉那么替渡鸥姐担心，应该是为了替她减负。"
     "或许那样努力拉新人也是这个原因吧。"
     "喔，正好渡鸥姐发信息了。"
-    call phonemsg_duou01
+    call phonemsg_duou01 from _call_phonemsg_duou01
     $ unlock_achievement("duou_msg01")
     $ check_achievements()
     "真神奇……"
@@ -528,7 +551,7 @@ label C1c3:
     ly "哎，这是……"
     ly "噢，是之前在网上认识的同好。"
     "今天一直没在看手机了……她怎么发这么多消息？"
-    call phonemsg_hinata01
+    call phonemsg_hinata01 from _call_phonemsg_hinata01
     "……"
     #call contact_friend_request("汐泉")
     stop music fadeout 2.5

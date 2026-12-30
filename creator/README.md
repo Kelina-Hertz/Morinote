@@ -1,12 +1,12 @@
 # Morinote IDE
 
-版本：`0.2.21`。面向 Windows，使用 Ren’Py 8.5.3。
+版本：`0.4.3`。面向 Windows，使用 Ren’Py 8.5.3。
 
 这是仓库游戏的可视化编辑工具。IDE 源码独立放在 `creator/`，不参与游戏启动或发行；仍可直接通过 Ren’Py Launcher 运行根目录游戏。
 
 ## 使用免安装版
 
-仓库包含 `portable/Morinote-IDE-0.2.21-no-ai.1-win-x64.zip`，通过 Git LFS 保存，内含 Electron、Python 和 Ren’Py 8.5.3。Windows x64 用户无需另装 Node.js、Python 或 Ren’Py，也无需构建源码。
+仓库包含 `portable/Morinote-IDE-0.4.3-win-x64.zip`，通过 Git LFS 保存，内含 Electron、Python 和 Ren’Py 8.5.3。Windows x64 用户无需另装 Node.js、Python 或 Ren’Py，也无需构建源码。
 
 1. 安装 Git LFS，在仓库根目录运行 `git lfs install`，然后运行 `git lfs pull` 下载免安装包及游戏素材。使用 GitHub Desktop 时，也应确认 LFS 文件已经完整下载。
 2. 双击 [`启动IDE.cmd`](启动IDE.cmd)。首次启动校验压缩包并解压到 `.portable/`，可能需要等待；以后直接启动已解压版本。

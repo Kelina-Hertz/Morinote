@@ -16,6 +16,11 @@ define by2 = Character("部员2",what_prefix="「",what_suffix="」")
 define sy1 = Character("社员1",what_prefix="「",what_suffix="」")
 define sy2 = Character("社员2",what_prefix="「",what_suffix="」")
 
+define mother = Character("母亲",what_prefix="「",what_suffix="」")
+define father = Character("父亲",what_prefix="「",what_suffix="」")
+define teacher = Character("班主任",what_prefix="「",what_suffix="」")
+
+
 define xa = Character("三同学",what_prefix="「",what_suffix="」")
 define x1 = Character("同学甲",what_prefix="「",what_suffix="」")
 define x2 = Character("同学乙",what_prefix="「",what_suffix="」")
@@ -26,24 +31,9 @@ define sc = Character("诗协会员",what_prefix="「",what_suffix="」")
 define lr1 = Character("路人1",what_prefix="「",what_suffix="」")
 define lr2 = Character("路人2",what_prefix="「",what_suffix="」")
 
-screen phone:
-    zorder 105
-
-    imagebutton:
-        idle "images/phone_icon.png"
-        hover "images/phone_icon_hover.png"
-        xpos 500
-        ypos 500
-        action Show("phone_screen")
-
-
-image splash = "#ffffff"
-image intro = "gui/main_menu_fg.png"
+image splash = "#375884"
+image intro = "gui/qingfeng/main_visual.png"
 image intro_bg = "gui/main_menu_bg.png"
-image top_title:
-    "gui/title.png"
-    xanchor 0.5
-    yanchor 0.5
 
 
 define splash = """\
@@ -54,7 +44,7 @@ define splash = """\
 本作品适合于14周岁以上人群。
 所有登场人物均已年满十八周岁。
 
-本制作组保留对游戏的解释权。
+本制作组保留对游戏内容的解释权。
 \
 """
 
@@ -64,30 +54,25 @@ transform title_transform:
 
 # 游戏在此开始。
 label splashscreen:
-    show intro_bg
+    show splash
     with Pause(1)
 
     show text splash with Dissolve(1)
     with Pause(3)
 
-    play music "audio/bgm/opening.ogg" volume 1.25
+    play music "audio/bgm/opening.ogg" volume 1
     pause 0.5
     hide text with Dissolve(2)
     with Pause(2)
 
-    show intro with Dissolve(15)
-    pause 0.1
-    show top_title with moveintop:
-        xpos 960
-        ypos 460
-    pause 0.5
+    show intro with Dissolve(6)
 
     return
 
 
 label start:
     #test
-    #jump C1c2
+    jump C2a
 
     scene black
     play music "audio/bgm/start1.mp3" volume 0.5
@@ -131,6 +116,28 @@ label C1a:
     x1 "你没看他平时都不说几句话，人家这叫逃避现实。"
     x3 "别管他了，今天晚上回家之后打不打？"
     xa "行/我没意见/算我一个。"
+    "又来了，我很是无奈。不止是他们三个，还有几个人，总是对我颇有微词。"
+    "为什么要这样呢，不就是看个漫画嘛，我又没干扰到他们。"
+    "不过也是，毕竟班上没有几个跟我兴趣相同的人，融入不进去也很正常。"
+    "应该，是这样吧？"
+    "起初我并未做出反应，直到我发现明显的不对劲：偶尔被人弄乱的课桌，永远被晾在一旁的小组分组，渐渐有些出格的恶作剧。"
+    "这些人为什么还得寸进尺了。"
+    "看来不做出反应是不行的，但是尝试刚一开始，就碰了壁。"
+    
+    mother "你现在已经高二了，学业这么紧张，和同学撕破脸没什么好处，你现在的唯一目标就是好好学习，考个好大学。上了大学就碰不到这种事情了。"
+    father "不要跟那种人一般见识，他们现在浪费的是自己的时间，你不能跟他们一样。再说了，身正不怕影子斜，你自己做好了，别人自然无话可说。"
+    "好吧，看来父母也没有帮忙的打算。"
+    "不过父亲说的也有道理，也许，之前只是我表现得有点太张扬了？"
+    "后来我不再看漫画，不再在下课时开始聊天，一头埋进题海里，成绩也在逐步变好。老师的称赞，父母的满意，同学满口的“大佬”。"
+    "但是我已经不想去回应了，这样的生活不是挺好的嘛，顶着一张面无表情的脸，无视周围的所有将自己封闭起来。"
+    "无所谓的，上了大学，一切都可以重新开始，到那时就不用再扮演一个社恐自闭症了。"
+    "我当时是这么想的，也没有出什么差错。高考考出理想的高分，选一所远离家乡的顶级高校。顺带提一嘴，选择新屋熊大学纯粹是因为我小时候在江城住了一段时间。"
+    "然而，迎新那天，当热情的老师和学长学姐簇拥着我，询问我的方方面面时，我却一句话也说不出口，甚至难以挤出一个微笑。"
+    "这就很糟糕了，我似乎已经无法改变高中时那套适应环境的行为模式。"
+    "原来一切不会随着高考，随着大学生活的来临而结束......"
+
+
+
     "看似窃窃私语的话语，却跨过教室传进了我的耳朵里。"
     "我的手开始发抖，想反驳，但喉咙仿佛被一双大手狠狠掐住，发不出任何声音。"
     "我从小就一直这样——越着急越说不出话，越生气越张不开嘴。"
@@ -155,7 +162,6 @@ label C1a:
     "………"
     "……"
     "…"
-
 
     ly "啊……"
     "我猛然睁开双眼。"
@@ -197,9 +203,9 @@ label C1a:
     ml "海报上还有社团群聊二维码呢。"
     "先加进去看看好了。"
 
-    #scene phone_scene
+    call phonelabel_01 from _call_phonelabel_01    #scene phone_scene
     
-    call phonelabel_01
+    
     $ unlock_achievement("first_launch")
     "百团大会……"
     ly "龙哥，百团大会是什么时候，在哪里啊？"
@@ -217,6 +223,5 @@ label C1a:
     "……"
     "…"
     scene black with fade
-
 
     jump C1b1

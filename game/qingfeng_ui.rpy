@@ -5,7 +5,12 @@ init offset = 20
 define QF_ROOT = "gui/qingfeng/"
 define QF_LABEL_FONT = "fonts/qingfeng/Round-Semibold.otf"
 define QF_UI_FONT = "fonts/qingfeng/Round-Medium.otf"
-define QF_BODY_FONT = "SourceHanSansLite.ttf"
+## 正文（对话/旁白/答题等）使用文源圆体简体：GB2312 汉字、中文标点、拉丁扩展字符齐全，
+## 字形为大陆简体写法，风格与界面圆体一致。
+## 原先的 SourceHanSansLite.ttf 是精简子集，缺 “·”（干将·莫邪）、“á”（Gáe Bolg）、“壱”（壱雫空）等字符，
+## 游戏中会直接显示成方框，因此不再用于正文。
+## “壱”（U+58F1）在现有简体字体里都缺失，单独回退到含该字形的界面字体。
+define QF_BODY_FONT = FontGroup().add("fonts/qingfeng/Round-Medium.otf", "壱", "壱").add("WenYuanRoundedSC-Medium.ttf", None, None)
 define QF_INK = "#193f55"
 define QF_MUTED = "#527387"
 
@@ -289,7 +294,7 @@ style qf_choice_text is qf_button_text:
 
 screen quick_menu():
     zorder 100
-    if quick_menu and not main_menu and not renpy.context()._menu:
+    if quick_menu and not main_menu and not renpy.context()._menu and not (nvl_mode == "phone" and renpy.get_screen("nvl")):
         hbox:
             pos (766, 985)
             spacing 8

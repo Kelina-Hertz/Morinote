@@ -1,523 +1,316 @@
-################################################################################
-## 通讯录系统（与消息系统深度耦合）
-##
-## 功能：
-##  1. 主界面（screen phone_screen / contacts_screen）类似手机 QQ：
-##     显示联系人与群聊的头像、昵称、最后一条消息预览，以及未读红点/数字。
-##  2. 点击联系人行即可进入对应聊天（沿用 msgsystem.rpy / message.rpy 的设置）；
-##     聊天结束后自动返回通讯录，也可以随时点左上角“返回”退出。
-##  3. 好友申请弹窗：脚本里调用
-##         call contact_friend_request("联系人key")
-##     即可弹出“XXX 请求添加为好友”，带“同意 / 拒绝”按钮；
-##     同意后联系人会加入通讯录列表。
-##  4. 与消息系统耦合方式：通过 config.all_character_callbacks 挂一个全局回调，
-##     不修改 msgsystem.rpy / message.rpy 的任何内容。
-##
-## 脚本常用接口：
-##    call contact_friend_request("key")            # 好友申请弹窗（阻塞，_return 为 True/False）
-##    $ contact_add_friend("key", name=..., avatar=..., chat_label=..., kind=..., members=...)
-##    $ contact_mark_unread("key", 5)               # 给某联系人增加 N 条未读
-##    $ contact_set_unread("key", 120)              # 直接设置未读数量（>99 显示 99+）
-##    $ contact_clear_unread("key")
-##    $ contact_remove_friend("key")
-##    show screen phone_screen                      # 打开通讯录主界面
-##
-## 未读说明：
-##  - 剧情里直接 call 某个聊天（如 call phonemsg_hinata01）时不会自动计入未读，
-##    如需表现“离线期间收到了消息”，请先用 contact_mark_unread / contact_set_unread
-##    设置未读，再让玩家在通讯录里点开阅读（点开会自动清零）；
-##  - 若在通讯录界面开着时播放剧情聊天，该聊天的消息会自动计入未读，
-##    剧情播放完后可再用 contact_clear_unread 手动清零。
-################################################################################
+## 落鸢的手机。剧情负责播放，通讯录只读存档中的记录，绝不调用聊天 label。
+## 新剧情：在下表登记会话 label，或在 call 进入的聊天开头执行
+##     $ renpy.dynamic(contact_story_key="duou")
+## 加好友和加群都用 contact_add_friend(key)，已有申请、移除、未读接口保留。
+
+## 剧情中直接调用，名片、剧情聊天、回看共用同一份资料，跟随存档和回滚。
+##     $ contact_set_signature("duou", "今天也在忙嘉年华！")
+##     $ contact_set_announcement("qun_zuzhibu", "周五晚七点，活动室集合。")
+##     $ contact_set_announcement("qun_zuzhibu", None)  # 撤下公告，恢复群介绍
+##     $ contact_set_signature("duou", None)         # 恢复初始个签
+##     $ contact_set_group_intro("qun_zuzhibu", "青枫动漫社活动筹备与分工")
+## 公告优先于群介绍；群介绍和个签传 None 时恢复初始资料。
+
+define contact_story_labels = {
+    "phonelabel_01": "qun_qingfeng",
+    "phonelabel_02": "qun_zuzhibu",
+    "phonemsg_duou01": "duou",
+    "phonemsg_xiquan01": "xiquan",
+    "phonemsg_hinata01": "hinata",
+}
+
+# 白名单只列落鸢所在的会话。渡鸥视角的 duou_beiyao 不在其中。
+define contact_c2a_keys = {
+    "organization": "qun_zuzhibu",
+    "beiyao": "beiyao",
+    "duou": "duou",
+}
+
+# 只收录已有设定。birthday、zodiac 可在有正式资料时补齐。
+# 群聊昵称保留当时的写法，资料和头像共用同一条记录。
+define contact_profiles = {
+    "落鸢": dict(avatar="phone tx_own", gender="男", education="新屋熊大学", role="大一学生"),
+    "渡鸥": dict(avatar="phone tx_duou", gender="女", education="新屋熊大学",
+               role="青枫动漫社 · 组织部部长", signature="是鸥不是鸦"),
+    "汐泉": dict(avatar="phone tx_xq", gender="女", education="新屋熊大学",
+               role="青枫动漫社 · 组织部副部长", signature="好孩子不玩身高梗"),
+    "日向hinata": dict(avatar="phone tx_hinata", gender="女", education="高中在读",
+                      signature="向那道光奔去"),
+    "北谣": dict(gender="男", education="新屋熊大学", role="青枫动漫社 · 风芩组负责人"),
+    # C2b：文竹、邦邦的专属头像缺失，暂用名片首字。小号仅通过日向的会话切换查看。
+    "文竹": dict(gender="女", education="新屋熊大学", role="青枫动漫社 · 绘画组"),
+    "邦邦": dict(gender="男", education="新屋熊大学", role="青枫动漫社 · 绘画组部长"),
+    # C2c：名片不自动串联身份。群昵称、备注和头像与日向的账号各自独立。
+    "楚婕": dict(avatar="c2c_pink", gender="女", birthday="8月4日", education="附中高三", role="三班班长", signature="向那道光奔去"),
+    "蓝雪": dict(gender="女", education="新屋熊大学", role="青枫动漫社 · 轻音部"),
+    "筑梦": dict(avatar="phone tx_doragon", gender="男", education="新屋熊大学"),
+}
+
+define contact_aliases = {
+    "一二里": "渡鸥", "独偶一二里": "渡鸥", "观梦泉": "汐泉", "日向": "日向hinata",
+    "小野寺日向": "日向hinata", "网友A": "落鸢",
+    "小楚不想上学": "楚婕", "蓝雪冰儿": "蓝雪",
+    "思与北谣": "北谣",  # 旧存档中的显示名
+}
+
+define contact_groups = {
+    "qun_qingfeng": dict(name="青枫动漫社(2000)", kind="group", avatar="phone tx_ab",
+        intro="群主很懒，还没有群介绍噢~",
+        members=["Angel Beats", "FAGI", "你能做的，岂止如此", "棉花娃娃教主",
+                 "筑梦", "汐泉", "Ela", "春日野悠", "春日野穹", "一二里", "Wenvil", "落鸢"]),
+    "qun_zuzhibu": dict(name="青枫动漫社组织部", kind="group", avatar="phone tx_fgo",
+        intro="来了就要干活嗷",
+        members=["FGO", "Gilbert", "FAGI", "部员", "汐泉", "落鸢", "观梦泉", "独偶一二里", "部员*N"]),
+}
+
+define contact_names = {
+    "duou": "渡鸥", "xiquan": "汐泉", "hinata": "日向hinata", "beiyao": "北谣",
+}
+
+default phone_avatar = "phone tx_b"
+default contact_registry = contact_initial_registry()
+# 日向是开学前已经认识的网友。其他联系人随本存档的剧情解锁。
+default contact_list = ["hinata"]
+default contact_unread = {}
+default contact_last_msg = {}
+default contact_history = {}
+# 只保存剧情覆盖值，不修改 define 的初始资料，不跨存档共享。
+default contact_signatures = {}
+default contact_announcements = contact_initial_announcements()
+default contact_story_key = None
+default contact_prefilling = False
+default contact_phone_available = True
+# 兼容旧存档与 message.rpy 中的现场保存/恢复。回看 UI 不借用剧情状态。
+default contact_open_key = None
+default contact_reading_key = None
 
 init python:
-
     import re
 
-    # ------------------------------------------------------------------
-    # 工具函数
-    # ------------------------------------------------------------------
+    def contact_initial_registry():
+        registry = {key: dict(value) for key, value in contact_groups.items()}
+        for key, name in contact_names.items():
+            registry[key] = dict(name=name, kind="contact", members=[name, "落鸢"],
+                                 avatar=contact_profiles[name].get("avatar", "phone tx_b"))
+        return registry
 
-    def _contact_speaker_name(who):
-        """统一讲话者名字，兼容翻译环境。"""
-        try:
-            return renpy.translate_string(who)
-        except Exception:
-            return who
-
-    def contact_badge_text(n):
-        """未读数字的显示文本：超过 99 显示 99+。"""
-        n = int(n or 0)
-        if n > 99:
-            return "99+"
-        return str(n)
-
-    def contact_key_for_speaker(who):
-        """根据讲话者名字找到对应的通讯录 key（先私聊后群聊）。"""
-        who = _contact_speaker_name(who)
-        for key, entry in contact_registry.items():
-            if entry.get("kind") == "contact" and who in entry.get("members", []):
-                return key
-        for key, entry in contact_registry.items():
-            if who in entry.get("members", []):
-                return key
-        return None
-
-    def contact_session_key():
-        """根据当前 NVL 会话里的第一条非玩家消息，推断当前聊天是哪个联系人。"""
-        nvl = getattr(renpy.store, "nvl_list", None)
-        if not nvl:
-            return None
-        try:
-            player_name = _contact_speaker_name(renpy.store.mc_nvl.name)
-        except Exception:
-            player_name = None
-        for entry in nvl:
-            if not entry:
-                continue
-            who = entry[0]
-            if who and who != player_name:
-                return contact_key_for_speaker(who)
-        return None
-
-    # ------------------------------------------------------------------
-    # 与消息系统的耦合：全局角色回调
-    # ------------------------------------------------------------------
-    # 每次手机消息显示时都会触发这个回调：
-    #  - 更新该联系人的“最后一条消息”预览；
-    #  - 如果当前正开着通讯录界面、且不是正在阅读的聊天，
-    #    则把该联系人的未读数 +1（相当于“新消息送达”）。
-    # 消息系统本身的文件完全不用改。
-
-    def _contact_track_callback(event, interact=True, **kwargs):
-        if event != "show":
-            return
-        if not interact:
-            return
-        if renpy.config.skipping:
-            return
-        if kwargs.get("type") != "nvl":
-            return
-
-        who = kwargs.get("who")
-        what = kwargs.get("what")
-        if not who or what is None:
-            return
-
-        # 优先使用“当前打开的聊天”，否则根据会话内容推断
-        key = getattr(renpy.store, "contact_open_key", None)
-        if key is None or key not in contact_registry:
-            key = contact_session_key()
-        if key is None:
-            return
-
-        # 更新最后一条消息预览（双方消息都会更新）
-        contact_last_msg[key] = (who, what)
-
-        # 只有对方发来的消息才会计入未读
-        try:
-            is_player = _contact_speaker_name(who) == _contact_speaker_name(renpy.store.mc_nvl.name)
-        except Exception:
-            is_player = False
-
-        if not is_player:
-            screens_open = (renpy.get_screen("phone_screen") or renpy.get_screen("contacts_screen"))
-            reading = getattr(renpy.store, "contact_reading_key", None)
-            if screens_open and reading != key:
-                contact_unread[key] = contact_unread.get(key, 0) + 1
-
-    config.all_character_callbacks.append(_contact_track_callback)
-
-    # ------------------------------------------------------------------
-    # 通讯录数据操作
-    # ------------------------------------------------------------------
-
-    def contact_add_friend(key, name=None, avatar=None, chat_label=None, members=None, kind="contact"):
-        """把联系人加入通讯录（已存在则更新信息；未注册则新建默认条目）。"""
+    def contact_add_friend(key, name=None, avatar=None, chat_label=None, members=None, kind=None):
+        # chat_label 仅兼容旧脚本，查看记录时永不执行它。
         if key not in contact_registry:
-            contact_registry[key] = {
-                "name": name or key,
-                "avatar": avatar or "phone tx_b",
-                "kind": kind,
-                "chat_label": chat_label or "contact_empty_chat",
-                "members": list(members) if members else [name or key],
-            }
-        else:
-            entry = contact_registry[key]
-            if name:
-                entry["name"] = name
-            if avatar:
-                entry["avatar"] = avatar
-            if chat_label:
-                entry["chat_label"] = chat_label
-            if members:
-                entry["members"] = list(members)
-            if kind:
-                entry["kind"] = kind
+            contact_registry[key] = contact_initial_registry().get(key, dict(
+                name=name or key, avatar=avatar or phone_avatar, kind=kind or "contact",
+                members=list(members or [name or key])))
+        entry = contact_registry[key]
+        for field, value in (("name", name), ("avatar", avatar), ("kind", kind),
+                             ("chat_label", chat_label), ("members", members)):
+            if value is not None:
+                entry[field] = value
         if key not in contact_list:
             contact_list.append(key)
         contact_unread.setdefault(key, 0)
-        renpy.restart_interaction()
 
     def contact_remove_friend(key):
-        """把联系人从通讯录中移除。"""
         if key in contact_list:
             contact_list.remove(key)
         contact_unread.pop(key, None)
         contact_last_msg.pop(key, None)
-        renpy.restart_interaction()
+
+    def contact_badge_text(n):
+        return "99+" if n > 99 else str(n)
 
     def contact_mark_unread(key, n=1):
-        """给某联系人增加 n 条未读消息。"""
-        if key not in contact_registry:
-            return
-        contact_unread[key] = contact_unread.get(key, 0) + max(0, int(n))
-        renpy.restart_interaction()
+        contact_set_unread(key, contact_unread.get(key, 0) + max(0, int(n)))
 
     def contact_set_unread(key, n):
-        """直接设置某联系人的未读消息数（>99 显示 99+）。"""
-        if key not in contact_registry:
-            return
-        contact_unread[key] = max(0, int(n))
-        renpy.restart_interaction()
+        if key in contact_registry:
+            contact_unread[key] = max(0, int(n))
 
     def contact_clear_unread(key):
-        """清零某联系人的未读消息数。"""
-        contact_unread[key] = 0
-        renpy.restart_interaction()
+        contact_set_unread(key, 0)
+
+    def contact_on_label(label, abnormal):
+        if label in contact_story_labels:
+            key = contact_story_labels[label]
+            renpy.dynamic(contact_story_key=key)
+            contact_add_friend(key)
+        elif label == "c2a_phone_open":
+            # 此 call 内 renpy.say(..., interact=False) 的整段旧记录不可再次入账。
+            renpy.dynamic(contact_prefilling=True)
+            key = contact_c2a_keys.get(renpy.store.key)
+            if key and renpy.store.pov == "mc":
+                contact_add_friend(key)
+        elif label == "C2a_1109_duou":
+            # 摄像机切到渡鸥的一段，包括私聊前后的独白。
+            renpy.dynamic(contact_phone_available=False)
+        elif label == "C2a" and not contact_history:
+            # 工程可直接跳到第二章。只补齐入部时已认识的联系人，不虚构第一章对话。
+            for key in ("duou", "xiquan", "qun_qingfeng", "qun_zuzhibu"):
+                contact_add_friend(key)
+
+    def contact_active_key():
+        if not contact_phone_available or contact_prefilling or nvl_mode != "phone":
+            return None
+        # 仅落鸢明确切换到本人的小号时放行，其他人物的手机仍禁止入账。
+        if phone_player_name == "网友A" and contact_story_key == "hinata_alt":
+            return contact_story_key
+        if phone_player_name not in (None, mc_nvl.name):
+            return None
+        if c2a_phone_key is not None:
+            return contact_c2a_keys.get(c2a_phone_key)
+        return contact_story_key
+
+    def contact_archive(key, who, what):
+        contact_history.setdefault(key, []).append((who, what))
+        contact_last_msg[key] = (who, what)
+
+    def contact_record(entry):
+        # 仅消费已经完成的 NVL 行。原始系统提示、时间及日向的预填消息都保留。
+        # 不按说话人推断聊天对象，否则群里的汐泉会被误记成私聊。
+        if entry.kind != "nvl":
+            return
+        key = contact_active_key()
+        if key is not None and key in contact_registry:
+            contact_archive(key, entry.who, entry.what)
+
+    def contact_initial_announcements():
+        # 仅在没有公告存档字段时初始化。旧版用固定副标题，依据本存档里已收到的通知恢复；
+        # 新存档中主动撤下的公告即使有同一条聊天记录，也不会重新发布。
+        history = getattr(renpy.store, "c2a_phone_history", {})
+        for sender, line in history.get("organization", ()):
+            if sender == "quan" and line.startswith("@全体成员 超级超级大活要来了"):
+                return {"qun_zuzhibu": "嘉年华升级方案讨论"}
+        return {}
+
+    def contact_load_legacy():
+        # 旧存档能准确恢复的只有第二章按会话保存的内容，不能猜测第一章选项。
+        for key, value in contact_initial_registry().items():
+            contact_registry.setdefault(key, value)
+        # 会话键不变，旧存档只更新默认昵称，保留已读记录。
+        if contact_registry["beiyao"]["name"] == "思与北谣":
+            contact_registry["beiyao"]["name"] = contact_names["beiyao"]
+            contact_registry["beiyao"]["members"] = [contact_names["beiyao"], "落鸢"]
+        for session, key in contact_c2a_keys.items():
+            if key in contact_history or session not in c2a_phone_history:
+                continue
+            contact_add_friend(key)
+            for speaker, line in c2a_phone_history[session]:
+                character = c2a_phone_characters.get(speaker)
+                if character is not None:
+                    contact_archive(key, character.name, line)
+
+    config.label_callbacks.append(contact_on_label)
+    config.history_callbacks.append(contact_record)
+    config.after_load_callbacks.append(contact_load_legacy)
+
+    def contact_current_line(key):
+        # 在剧情消息尚未点过时打开手机，仅临时显示当前这一条，不写入存档两次。
+        if key == contact_active_key() and _history_list and _history_list[-1].kind == "current":
+            return (_history_list[-1].who, _history_list[-1].what)
+        return None
+
+    def contact_messages(key):
+        lines = contact_history.get(key, [])
+        pending = contact_current_line(key)
+        return lines + [pending] if pending else lines
 
     def contact_preview_text(key):
-        """生成通讯录列表里的最后一条消息预览。"""
-        last = contact_last_msg.get(key)
+        last = contact_current_line(key) or contact_last_msg.get(key)
         if not last:
-            return ""
+            return "暂无消息"
         who, what = last
-        try:
-            what = re.sub(r"\{image=[^{}]*\}", "[图片]", what)
-        except Exception:
-            pass
-        what = what.replace("\r", " ").replace("\n", " ")
-        if len(what) > 22:
-            what = what[:22] + "…"
-        entry = contact_registry.get(key, {})
-        try:
-            is_player = _contact_speaker_name(who) == _contact_speaker_name(renpy.store.mc_nvl.name)
-        except Exception:
-            is_player = False
-        if is_player:
-            return "我：" + what
-        if entry.get("kind") == "group":
-            return who + "：" + what
-        return what
+        what = re.sub(r"\{image=[^{}]*\}", "［图片］", what)
+        what = renpy.filter_text_tags(what, allow=[]).replace("\n", " ").strip()
+        if who in (mc_nvl.name, "网友A"):
+            what = "我：" + what
+        elif who and contact_registry[key]["kind"] == "group":
+            what = who + "：" + what
+        return what if len(what) <= 23 else what[:22] + "…"
 
-    def contact_open_chat(key):
-        """点击通讯录某一行的动作：清未读 -> 隐藏通讯录 -> 播放该聊天 -> 回到通讯录。"""
-        entry = contact_registry.get(key)
-        if entry is None:
-            return
-        renpy.store.contact_open_key = key
-        renpy.store.contact_reading_key = key
-        contact_unread[key] = 0
-        renpy.hide_screen("phone_screen")
-        renpy.hide_screen("contacts_screen")
-        renpy.call(entry.get("chat_label") or "contact_empty_chat")
-        renpy.show_screen("phone_screen")
-        renpy.store.contact_reading_key = None
-        renpy.store.contact_open_key = None
+    def contact_profile(who):
+        return contact_profiles.get(contact_aliases.get(who, who), {})
 
-    def contact_close():
-        """退出通讯录主界面（隐藏两种可能的入口 screen）。"""
-        renpy.hide_screen("phone_screen")
-        renpy.hide_screen("contacts_screen")
+    def contact_person(who):
+        # 支持通讯录键、角色名以及群内的别名。例如 duou / 渡鸥 / 一二里。
+        name = contact_registry.get(who, {}).get("name", who)
+        return contact_aliases.get(name, name)
 
+    def contact_set_signature(who, text):
+        person = contact_person(who)
+        if text is None:
+            contact_signatures.pop(person, None)
+        else:
+            contact_signatures[person] = text
 
-## 兜底头像：当聊天里出现没有注册头像的角色时使用，避免报错
-default phone_avatar = "phone tx_b"
+    def contact_signature(who):
+        person = contact_person(who)
+        return contact_signatures.get(person, contact_profile(person).get("signature")) or "这个人还没有填写个性签名"
 
-## 通讯录数据：所有联系人与群聊的注册信息
-## 结构：key -> {name, avatar, kind, chat_label, members}
-##   kind       : "contact" 私聊 / "group" 群聊
-##   chat_label : 点击后进入的聊天标签（沿用 message.rpy 中已有的标签）
-##   members    : 该聊天里会出现的话者名字（用于把消息归属到对应联系人）
-default contact_registry = {
-    "duou": {
-        "name": "渡鸥",
-        "avatar": "phone tx_duou",
-        "kind": "contact",
-        "chat_label": "phonemsg_duou01",
-        "members": ["渡鸥", "落鸢"],
-    },
-    "xiquan": {
-        "name": "汐泉",
-        "avatar": "phone tx_xq",
-        "kind": "contact",
-        "chat_label": "phonemsg_xiquan01",
-        "members": ["汐泉", "落鸢"],
-    },
-    "hinata": {
-        "name": "日向hinata",
-        "avatar": "phone tx_hinata",
-        "kind": "contact",
-        "chat_label": "phonemsg_hinata01",
-        "members": ["日向hinata", "落鸢"],
-    },
-    "qun_qingfeng": {
-        "name": "青枫动漫社(2000)",
-        "avatar": "phone tx_ab",
-        "kind": "group",
-        "chat_label": "phonelabel_01",
-        "members": [
-            "Angel Beats", "FAGI", "你能做的，岂止如此", "棉花娃娃教主",
-            "筑梦", "汐泉", "Ela", "春日野悠", "春日野穹", "一二里",
-            "Wenvil", "落鸢",
-        ],
-    },
-    "qun_zuzhibu": {
-        "name": "青枫动漫社组织部",
-        "avatar": "phone tx_fgo",
-        "kind": "group",
-        "chat_label": "phonelabel_02",
-        "members": ["FGO", "Gilbert", "FAGI", "部员", "汐泉", "落鸢"],
-    },
-}
+    def contact_group_key(key):
+        key = contact_c2a_keys.get(key, key)
+        if contact_registry.get(key, {}).get("kind") != "group":
+            raise ValueError("未登记的群聊：" + str(key))
+        return key
 
-## 通讯录显示顺序（key 列表）
-default contact_list = ["duou", "xiquan", "hinata", "qun_qingfeng", "qun_zuzhibu"]
+    def contact_set_group_intro(key, text):
+        entry = contact_registry[contact_group_key(key)]
+        if text is None:
+            entry.pop("intro", None)
+        else:
+            entry["intro"] = text
 
-## 各联系人的未读消息数
-default contact_unread = {}
+    def contact_set_announcement(key, text):
+        key = contact_group_key(key)
+        if text:
+            contact_announcements[key] = text
+        else:
+            contact_announcements.pop(key, None)
 
-## 各联系人的最后一条消息 (who, what)
-default contact_last_msg = {}
+    def contact_subtitle(key):
+        entry = contact_registry[key]
+        if entry["kind"] == "group":
+            # 旧存档的群记录还没有 intro 字段。
+            intro = entry.get("intro", contact_groups.get(key, {}).get("intro"))
+            return contact_announcements.get(key) or intro or "暂无群介绍"
+        if key == "wenzhu" and key not in contact_list:
+            return "临时会话 · " + contact_signature(entry["name"])
+        return contact_signature(entry["name"])
 
-## 当前正在打开的聊天 key（由 contact_open_chat 维护）
-default contact_open_key = None
+    def contact_short_status(text, limit):
+        first = text.split("\n", 1)[0][:limit]
+        return first if first == text else first.rstrip() + "…"
 
-## 当前正在阅读的聊天 key（用于未读排除）
-default contact_reading_key = None
+    def contact_chat_heading(title, intro=None):
+        # 剧情用原有 qq_totalgroup(title, intro) 入口。只在没有登记的会话中沿用旧副标题。
+        # 其他角色的手机可读取对方的公开签名，但不借用落鸢的会话键或聊天记录。
+        key = contact_active_key()
+        if key not in contact_registry:
+            person = contact_person(title)
+            key = next((k for k, e in contact_registry.items() if e["name"] == person), None)
+        if key is not None:
+            return contact_registry[key]["name"], contact_subtitle(key)
+        return title, intro or contact_signature(title)
 
+    def contact_face(who, avatar=None):
+        # Wenvil 在旧表中的图像引用和文件名拼写不一致，使用实际存在的头像。
+        if who == "Wenvil":
+            return "gui/avatars/venwil.png"
+        return avatar or contact_profile(who).get("avatar") or phone_avatars.get(who, {}).get("avatar")
 
-################################################################################
-## 通讯录主界面（手机 QQ 风格）
-################################################################################
-
-## 手机图标点击后打开的入口（沿用 script_c1a.rpy 中 screen phone 的 action）
-screen phone_screen():
-    use contacts_screen
-
-
-screen contacts_screen():
-    zorder 100
-
-    frame:
-        anchor (0.5, 0.5)
-        xysize phone_xysize
-        pos phone_xy
-        background phone_bg
-        foreground phone_fg
-
-        fixed:
-            anchor (0.5, 0.5)
-            pos p_frame_xy
-            xysize p_frame_xysize
-
-            ## 顶部栏
-            frame:
-                xsize p_frame_xysize[0]
-                ysize 80
-                background "#FFFFFF"
-
-                fixed:
-                    xsize p_frame_xysize[0]
-                    ysize 80
-
-                    textbutton "‹ 返回":
-                        xpos 6
-                        yalign 0.5
-                        background None
-                        hover_background None
-                        text_size 22
-                        text_color "#2B6CB0"
-                        action Function(contact_close)
-
-                    text "通讯录":
-                        xalign 0.5
-                        yalign 0.5
-                        size 26
-                        color "#111111"
-
-                add Solid("#E6E6E6"):
-                    xpos 0
-                    ypos 79
-                    xsize p_frame_xysize[0]
-                    ysize 1
-
-            ## 可滚动列表
-            viewport:
-                ypos 80
-                xsize p_frame_xysize[0]
-                ysize p_frame_xysize[1] - 80
-                xalign 0.5
-                draggable True
-                mousewheel True
-
-                vbox:
-                    for _kind in ("contact", "group"):
-                        $ _section_keys = [k for k in contact_list if contact_registry.get(k, {}).get("kind", "contact") == _kind]
-                        if _section_keys:
-                            text ("好友" if _kind == "contact" else "群聊"):
-                                xpos 16
-                                yoffset 10
-                                size 15
-                                color "#8F8F8F"
-                            for key in _section_keys:
-                                use contact_row(key)
-
-                    if not contact_list:
-                        text "通讯录还是空的，去添加好友吧~":
-                            xalign 0.5
-                            yoffset 20
-                            size 18
-                            color "#AAAAAA"
-
-
-## 通讯录里的单行条目
-screen contact_row(key):
-    $ entry = contact_registry.get(key, {})
-    $ unread = contact_unread.get(key, 0)
-
-    button:
-        xsize 590
-        ysize 86
-        background "#FFFFFF"
-        hover_background "#EDF2F7"
-        action Function(contact_open_chat, key)
-
-        hbox:
-            xpos 14
-            yalign 0.5
-            spacing 14
-
-            ## 头像 + 未读红点
-            fixed:
-                xysize (58, 58)
-
-                add entry.get("avatar", "phone tx_b"):
-                    xysize (58, 58)
-                    xalign 0.5
-                    yalign 0.5
-
-                if unread > 0:
-                    fixed:
-                        xysize (30, 30)
-                        xalign 1.0
-                        yalign 0.0
-
-                        text "●":
-                            size 30
-                            color "#FF3B30"
-                            xalign 0.5
-                            yalign 0.5
-
-                        text contact_badge_text(unread):
-                            size 11
-                            bold True
-                            color "#FFFFFF"
-                            xalign 0.5
-                            yalign 0.5
-
-            ## 昵称 + 最后一条消息预览
-            vbox:
-                xsize 470
-                spacing 8
-
-                text entry.get("name", key):
-                    size 22
-                    color "#111111"
-
-                text contact_preview_text(key):
-                    size 16
-                    color "#8F8F8F"
-
-
-################################################################################
-## 好友申请
-################################################################################
-
-## 好友申请弹窗（同意/拒绝）
-screen contact_friend_request_screen(key):
-    modal True
-    zorder 150
-
-    $ entry = contact_registry.get(key, {})
-
-    frame:
-        align (0.5, 0.5)
-        xysize (560, 380)
-        background "#FFFFFF"
-        padding (40, 34)
-
-        vbox:
-            spacing 12
-
-            add entry.get("avatar", "phone tx_b"):
-                xysize (92, 92)
-                xalign 0.5
-
-            text entry.get("name", key):
-                size 26
-                color "#111111"
-                xalign 0.5
-
-            text "请求添加为好友":
-                size 18
-                color "#8F8F8F"
-                xalign 0.5
-
-            text "你们可能认识，去打个招呼吧~":
-                size 15
-                color "#BBBBBB"
-                xalign 0.5
-
-            null height 16
-
-            hbox:
-                xalign 0.5
-                spacing 28
-
-                textbutton "拒绝":
-                    xysize (190, 58)
-                    background "#E7EAEF"
-                    hover_background "#D8DCE3"
-                    text_size 22
-                    text_color "#333333"
-                    action Return(False)
-
-                textbutton "同意":
-                    xysize (190, 58)
-                    background "#12B7F5"
-                    hover_background "#0FA5DE"
-                    text_size 22
-                    text_color "#FFFFFF"
-                    action Return(True)
-
-
-## 脚本触发好友申请的入口：
-##   call contact_friend_request("联系人key")
-## 同意后联系人会自动加入通讯录列表。
+## 申请和群邀请复用同一入口。剧情明确已加好友或已入群时，直接调用 contact_add_friend。
 label contact_friend_request(key):
     if key not in contact_registry:
-        return
-
+        return False
+    if key in contact_list:
+        return True
     call screen contact_friend_request_screen(key)
-
-    if _return:
-        $ contact_add_friend(key)
-        $ renpy.notify("%s 已成为你的好友" % contact_registry[key]["name"])
+    if not _return:
+        return False
+    $ contact_add_friend(key)
+    if contact_registry[key]["kind"] == "group":
+        $ renpy.notify("已加入 " + contact_registry[key]["name"])
     else:
-        $ renpy.notify("已拒绝 %s 的好友请求" % contact_registry[key]["name"])
-
-    return
+        $ renpy.notify(contact_registry[key]["name"] + " 已成为你的好友")
+    return True
 
 
 ## 新加好友还没有聊天内容时使用的兜底聊天
@@ -539,7 +332,7 @@ label contact_empty_chat:
 ################################################################################
 label contact_system_demo:
     "【通讯录系统演示】先模拟一条“汐泉请求添加为好友”的提示。"
-    call contact_friend_request("xiquan")
+    call contact_friend_request("xiquan") from _call_contact_friend_request
 
     "然后给“日向hinata”模拟 120 条未读消息（显示为 99+），再打开通讯录。"
     $ contact_mark_unread("hinata", 120)

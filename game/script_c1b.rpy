@@ -152,35 +152,35 @@ label C1b2:
     #voice "audio/duou/duou01.wav"
     yierli "总算搞定了……战斗服穿起来还是这么麻烦，辛苦你了，汐泉。"
     show xiquan as xiquan at leftin_dissolve:
-        xpos 700
-    show duou_confident as duou at leftin_dissolve:
         xpos 1300
+    show duou_confident as duou at leftin_dissolve:
+        xpos 700
     play music "audio/bgm/duou01.ogg" volume 0.5
     #voice "audio/xiquan/xq01.wav"
     xq "我还是觉得你出校服那一套就好了，穿起来既方便又舒服。"
     #voice "audio/duou/duou02.wav"
     show duou_confident2 as duou with chara_trans:
-        xpos 1300
+        xpos 700
     yierli "那怎么行，肯定是这款战斗服最经典嘛。"
     yierli "再说了，既然答应下来要出cosplay，那就得拿出十二分精神认真对待。"
     yierli "你看，肩上的装甲片、胸前的红色条纹，还有这副手套，"
     show duou_smile2 as duou with chara_trans:
-        xpos 1300
+        xpos 700
     yierli "这才是她的灵魂所在啊。"
     yierli "虽然出这套是很麻烦，但是能让大家开心，这也是值得的。"
     #voice "audio/xiquan/xq02.wav"
     xq "你还真是重视动漫社的大家呢……"
     show duou_surprise as duou with chara_trans:
-        xpos 1300
+        xpos 700
     #voice "audio/xiquan/xq03.wav"
     xq "不过，我其实没想到这次你会答应cos组的委托。"
     #voice "audio/duou/duou07.wav"
     show duou_confident2 as duou with chara_trans:
-        xpos 1300
+        xpos 700
     yierli "本来我就喜欢cos之类的活动嘛。没办法。所以我才能一直坚持下去。"
     #voice "audio/duou/duou08.wav"
     show duou_confident as duou with chara_trans:
-        xpos 1300
+        xpos 700
     yierli "摊位这边的活动，就麻烦你了，我再去看看有没有新人需要引导的。"
     #voice "audio/xiquan/xq04.wav"
     xq "哎，你不休息一下吗？明明昨天晚上还在准备活动的物资，今天上午一上完课又马不停蹄地赶了过来..."
@@ -188,16 +188,16 @@ label C1b2:
     yierli "今年来咱们摊位的同学似乎比去年还多，很多新人可能对社团的活动形式、入社流程都不太熟悉，我去转一转，一定能帮上忙。"
     #voice "audio/duou/duou10.wav"
     show duou_smile as duou with chara_trans:
-        xpos 1300
+        xpos 700
     yierli "而且，穿着cos服去做引导，能为动漫社吸收新成员，这样我也不觉得累啦！"
     show duou_smile as duou at rightout_dissolve:
-        xpos 1300
+        xpos 700
     pause 0.6
     hide duou
     #voice "audio/xiquan/xq05.wav"
     xq "唉，做自己喜欢的事果然拦都拦不住。"
     show xiquan as xiquan at rightout_dissolve:
-        xpos 700
+        xpos 1300
     pause 0.6
     hide xiquan
     "……"
@@ -289,19 +289,19 @@ label C1b2:
     ly "可恶，明明就差一点，想要合影集邮的愿望就能说出来的……"
     "合影排队的人实在是太多了。算了，还是先去尝试一下她介绍的答题活动吧。"
     "不过话说回来，龙哥去哪了？"
-    "………"
-    "……"
-    "…"
     scene black with dissolve
-    with Pause(0.5) 
+    #with Pause(0.5)
     jump C1b3
 
 
 label C1b3:
     scene qf with dissolve
-    "这些题目……"
-    "似乎有些过于简单了？"
-    sy1 "同学，你连对了20道题，可以抽奖五次。"
+    sy1 "这里一共十道选择题，每答对两道即可抽奖一次。"
+    ly "原来是这样。让我看看……"
+
+    call start_quiz_game from _call_start_quiz_game_1
+    
+    sy1 "同学，你连对了[quiz_correct_count]道题，可以抽奖[quiz_correct_count/2]次。"
     ly "这些题目果然很简单。能抽奖五次吗。让我看看……"
     show xiquan_shame as xiquan at leftin_dissolve
     #voice "audio/xiquan/xq06.wav"
@@ -506,6 +506,7 @@ label C1b3:
     "渡鸥学姐伸出手，亮出自己的二维码名片。"
     ly "好的。"
     "我掏出手机，扫描下了学姐的名片。"
+    $ contact_add_friend("duou")
     #voice "audio/duou/duou45.wav"
     show duou_reliable as duou with chara_trans:
         xpos 700
